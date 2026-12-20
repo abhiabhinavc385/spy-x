@@ -16,6 +16,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: spy-x-android-build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-debug-apk:
     name: Build debug APK
@@ -43,10 +47,24 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+          cache-read-only: false
 
-      - name: Build debug APK
+      - name: Build debug APK (retry transient repository errors)
         working-directory: android
-        run: gradle --no-daemon :app:assembleDebug
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            echo "Gradle build attempt $attempt of 3"
+            if gradle --no-daemon --max-workers=2 :app:assembleDebug; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Build failed; waiting 30 seconds before retrying dependency downloads..."
+              sleep 30
+            fi
+          done
+          echo "Gradle build failed after 3 attempts."
+          exit 1
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
