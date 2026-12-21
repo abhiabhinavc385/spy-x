@@ -11,9 +11,10 @@ android {
         applicationId = "com.spyx.defence"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "2.0"
 
+        // Demo placeholders only. Never commit a production credential to a public repository.
         buildConfigField("String", "API_BASE_URL", "\"https://YOUR-HTTPS-SERVER\"")
         buildConfigField("String", "API_TOKEN", "\"REPLACE_WITH_DEMO_TOKEN\"")
     }
