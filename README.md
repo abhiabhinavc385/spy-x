@@ -1,57 +1,85 @@
-# SPY-X — Defensive Cybersecurity Monitor
+# SPY-X PRO — Consent-Based Android Cybersecurity Research
 
-SPY-X is a consent-based security demonstration for Windows and Android.
+SPY-X PRO is an educational mobile security posture reporter. It is not spyware, an exploit framework, or a covert monitoring tool.
 
-## Architecture
+## Android app capabilities
+
+- Shows the device manufacturer, model, Android release and SDK level.
+- Reports this app's package and version.
+- Reports the active network transport (Wi-Fi, cellular, Ethernet or offline).
+- Reports whether Android developer options are enabled and whether this build is debuggable.
+- Displays the report locally before transmission.
+- Requires an explicit user consent checkbox and a deliberate send-button tap.
+- Sends only the reviewed report to the configured HTTPS endpoint.
+
+The Android app does not request camera, microphone, location, contacts, SMS, call-log, accessibility, notification-listener or device-admin access. It does not collect messages, passwords, keystrokes, screenshots, browser contents, private files or data belonging to other apps.
+
+## Repository layout
+
+- `android/`: native Kotlin Android app.
 - `server/`: FastAPI + SQLite event receiver and dashboard API.
-- `windows-agent/`: Python endpoint monitor (process inventory, established network connections, startup entries, optional file-integrity checks).
-- `dashboard/`: Browser dashboard polling the API.
-- `android/`: Native Kotlin starter app. It reports its own device/app security posture and connectivity; Android sandbox restrictions prevent unrestricted inspection of other apps.
+- `dashboard/`: browser dashboard.
+- `windows-agent/`: separate opt-in Windows endpoint inventory demo.
+- `.github/workflows/android-apk.yml`: Android debug APK build.
 
-## Quick start (Windows server)
-1. Install Python 3.10+.
-2. `cd server`
-3. `python -m venv .venv`
-4. Activate it, then `pip install -r requirements.txt`
-5. Set an API token:
-   - PowerShell: `$env:SPYX_API_TOKEN="replace-with-a-long-random-token"`
-6. Run: `uvicorn app:app --host 0.0.0.0 --port 8000`
-7. Open `http://127.0.0.1:8000/`
+## Build an Android APK with GitHub Actions
 
-For a LAN demo, use the host PC's private IP and a trusted Wi-Fi network. For deployment beyond localhost, put the API behind HTTPS and use a strong unique token per installation. Do not expose port 8000 directly to the public internet.
+1. Open [Actions](https://github.com/abhiabhinavc385/spy-x/actions).
+2. Select **Build SPY-X Android APK**.
+3. Open the latest run and wait for the build to finish.
+4. Under **Artifacts**, download `spy-x-debug-apk`.
+5. Extract the ZIP. The APK is `app-debug.apk`.
+6. Transfer it to your own Android device, allow installation from that source if Android asks, and install it.
 
-## Windows agent
-1. `cd windows-agent`
-2. `pip install -r requirements.txt`
-3. Set `$env:SPYX_API_URL="http://127.0.0.1:8000"` and `$env:SPYX_API_TOKEN` to the same token.
-4. Optional: set `$env:SPYX_DEVICE_NAME="Demo-Windows-PC"`.
-5. Run `python agent.py`.
+The workflow uses Java 17, Android SDK 35 and Gradle 8.9. This is a debug APK for testing, not a Play Store-signed release.
 
-The agent sends a small inventory periodically. It does not capture keystrokes, screenshots, microphone/camera data, browser contents, passwords, or private files. File integrity checks only cover paths explicitly listed in `SPYX_WATCH_PATHS`.
+## Configure the API
 
-## Android
-### Build the APK with GitHub Actions (no Android Studio required)
+Before building an APK that sends reports, edit `android/app/build.gradle.kts`:
 
-1. Push this project to a GitHub repository on the `main` branch.
-2. Open the repository's **Actions** tab and select **Build SPY-X Android APK**.
-3. Click **Run workflow** (or push a change under `android/`).
-4. When the workflow finishes successfully, open the run and download the `spy-x-debug-apk` artifact.
-5. Extract the artifact ZIP to get `app-debug.apk`, then install it on a device you own or have permission to test.
+- Set `API_BASE_URL` to your server's HTTPS base URL (without a trailing slash).
+- Set `API_TOKEN` to a test bearer token accepted by your server.
 
-The workflow uses Java 17, Android SDK platform 35, and Gradle 8.9. It creates a debug APK for testing, not a Play Store release. Configure `API_BASE_URL` and `API_TOKEN` in `android/app/build.gradle.kts` before building. Use a valid HTTPS endpoint for non-local testing; do not put a production secret in a public repository. The app reports its own app/device details and network state only.
+The committed values are placeholders. **Do not put a production token in this public repository or distribute an APK containing a shared production secret.** A token embedded in an APK can be extracted. For real deployments, use per-device credentials and a secure enrolment flow.
+
+If you only want to inspect the local report, you do not need to configure the API. The app will display the report without sending it.
+
+## Run the FastAPI server locally
+
+1. Install Python 3.10 or newer.
+2. Open a terminal in `server/`.
+3. Create and activate a virtual environment.
+4. Install dependencies with `pip install -r requirements.txt`.
+5. Set a long random demo token in `SPYX_API_TOKEN`.
+6. Start the API using `uvicorn app:app --host 127.0.0.1 --port 8000`.
+7. Open `http://127.0.0.1:8000/` for the local dashboard.
+
+For a phone-to-PC LAN demo, configure a trusted private network and an HTTPS endpoint. The Android app intentionally rejects plain HTTP. Do not expose the development server directly to the public internet.
+
+## Android build locally
+
+From the repository root:
+
+```bash
+cd android
+gradle --no-daemon :app:assembleDebug
+```
+
+The output is:
+
+```
+android/app/build/outputs/apk/debug/app-debug.apk
+```
 
 ## API
+
 - `POST /api/events` — authenticated event ingest.
 - `GET /api/events` — authenticated recent events.
 - `GET /api/summary` — authenticated event counts.
-- `GET /` — local dashboard UI.
+- `GET /` — dashboard UI.
 
-## Demo checklist
-- Start server.
-- Start Windows agent.
-- Install/open Android app and tap **Send security check**.
-- View events in dashboard.
-- Demonstrate a harmless file-change alert by watching a test folder (set `SPYX_WATCH_PATHS`).
+## Research boundaries
 
-## Limitations
-This is a working educational MVP, not a commercial EDR or antivirus. Detection rules are heuristic and can produce false positives. Android app inventory and cross-app inspection are intentionally not attempted. Add TLS, per-device credentials, signed updates, access control, retention controls, and independent security review before any real deployment.
+Use only devices you own or are explicitly authorised to test. Android's app sandbox is respected. No stealth, persistence tricks, privilege escalation, exploit delivery, covert recording, interception or collection from third-party apps is included.
+
+This is an educational MVP, not a commercial EDR or antivirus product. Device posture signals are limited and are not proof that a device is malware-free. Use TLS, unique credentials, access controls, retention limits, signed release builds and independent security review before broader deployment.
